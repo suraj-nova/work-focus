@@ -46,7 +46,18 @@ function frameAt<F extends { ms: number }>(film: F[], ms: number): F | undefined
 }
 
 // Tools that only look things up; what they name is not the work.
-const LOOK_ONLY = new Set(['Read', 'Grep', 'Glob', 'ToolSearch', 'ListAgents'])
+const LOOK_ONLY = new Set(['Read', 'Grep', 'Glob', 'ToolSearch', 'ListAgents', 'SendMessage'])
+// Shell commands that talk to other panes or keep notes: the FRs they name are other work.
+const ABOUT_OTHERS = /\b(herdr|memo)\b/
+
+// True when a tool call says something about this session's own work.
+function namesOwnWork(tool: string, input: unknown): boolean {
+  if (LOOK_ONLY.has(tool)) {
+    return false
+  }
+  const command = (input as { command?: unknown } | null)?.command
+  return !(tool === 'Bash' && typeof command === 'string' && ABOUT_OTHERS.test(command))
+}
 const FR = /\b(CLOUD|VISTA|APP|CA|FW)-FR-(\d+)\b/gi
 const TICKET = /\bMDT-(\d{3,6})\b/gi
 // A prompt shorter than this (yes, ok, go ahead) names no task.
@@ -107,7 +118,7 @@ async function catchUp($: EngineInterface): Promise<void> {
   const asked = rows.map(row =>
     JSON.stringify([
       row.role === 'user' ? row.text : '',
-      (row.toolUses ?? []).filter(use => !LOOK_ONLY.has(use.tool)).map(use => use.input),
+      (row.toolUses ?? []).filter(use => namesOwnWork(use.tool, use.input)).map(use => use.input),
     ]),
   )
   const prompts = rows.filter(row => row.role === 'user').map(row => row.text)
@@ -147,7 +158,7 @@ export const register: Register = on => {
   }).catch(($, e, next) => next(e))
 
   on('tool.call', async ($, e, next) => {
-    if (!LOOK_ONLY.has(e.tool)) {
+    if (namesOwnWork(e.tool, e)) {
       await note($, JSON.stringify(e))
     }
     return next(e)

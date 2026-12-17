@@ -83,3 +83,14 @@ test('a restarted session takes the work from its earlier messages', async ($, o
   expect((await ui.find({ type: 'Text', text: /FR/ }))?.text).toBe('CLOUD-FR-807 · MDT-17565')
   await ui.unmount()
 })
+
+test('a message to another pane or a memo note does not change the work', async ($, on) => {
+  on('tool.call', () => ({ result: {} }))
+  await $.tool.call({ tool: 'Bash', command: 'git switch -c test/cloud-fr-807-dominant-trend' })
+  await $.tool.call({ tool: 'Bash', command: 'rtk proxy herdr agent prompt w4:p4 "note test/cloud-fr-777-x"' })
+  await $.tool.call({ tool: 'Bash', command: 'rtk proxy ~/.optmem/memo note "CLOUD-FR-810 parked"' })
+
+  const ui = await $.ui.mount(STATUS)
+  expect((await ui.find({ type: 'Text', text: /FR/ }))?.text).toBe('CLOUD-FR-807')
+  await ui.unmount()
+})
