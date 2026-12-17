@@ -31,11 +31,15 @@ const CLAWD_ROWS = 2
 let terminalDrawsPictures = false
 
 async function readTerminalPictures($: EngineInterface): Promise<boolean> {
+  const program = (await $.env.get('TERM_PROGRAM'))?.toLowerCase()
+  // VS Code's terminal cannot draw them: forced on there (inherited from a herdr shell), it prints placeholders.
+  if (program === 'vscode') {
+    return false
+  }
   const forced = await $.env.get('CLAUDE_CODE_FORCE_TERMINAL_IMAGES')
   if (forced !== undefined && forced !== '' && forced !== '0' && forced.toLowerCase() !== 'false') {
     return true
   }
-  const program = (await $.env.get('TERM_PROGRAM'))?.toLowerCase()
   return program === 'ghostty' || (await $.env.get('KITTY_WINDOW_ID')) !== undefined
 }
 
