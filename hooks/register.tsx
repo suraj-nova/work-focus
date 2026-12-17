@@ -31,15 +31,12 @@ const CLAWD_ROWS = 2
 let terminalDrawsPictures = false
 
 async function readTerminalPictures($: EngineInterface): Promise<boolean> {
-  const program = (await $.env.get('TERM_PROGRAM'))?.toLowerCase()
-  if (program === 'ghostty' || (await $.env.get('KITTY_WINDOW_ID')) !== undefined) {
+  const forced = await $.env.get('CLAUDE_CODE_FORCE_TERMINAL_IMAGES')
+  if (forced !== undefined && forced !== '' && forced !== '0' && forced.toLowerCase() !== 'false') {
     return true
   }
-  // Forced on counts only where no other terminal names itself: a VS Code terminal that inherited the setting from
-  // a herdr shell would print the picture's placeholders as text.
-  const forced = await $.env.get('CLAUDE_CODE_FORCE_TERMINAL_IMAGES')
-  const isForced = forced !== undefined && forced !== '' && forced !== '0' && forced.toLowerCase() !== 'false'
-  return isForced && (program === undefined || program === '')
+  const program = (await $.env.get('TERM_PROGRAM'))?.toLowerCase()
+  return program === 'ghostty' || (await $.env.get('KITTY_WINDOW_ID')) !== undefined
 }
 
 // The frame of a film shown at this time, each frame held for its own length.
