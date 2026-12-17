@@ -158,7 +158,8 @@ export const register: Register = on => {
   }).catch(($, e, next) => next(e))
 
   on('tool.call', async ($, e, next) => {
-    if (namesOwnWork(e.tool, e)) {
+    // A subagent's calls read around the work it was given; only the main session's name the pane's work.
+    if (e.agentId === undefined && namesOwnWork(e.tool, e)) {
       await note($, JSON.stringify(e))
     }
     return next(e)

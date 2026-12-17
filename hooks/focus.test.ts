@@ -94,3 +94,13 @@ test('a message to another pane or a memo note does not change the work', async 
   expect((await ui.find({ type: 'Text', text: /FR/ }))?.text).toBe('CLOUD-FR-807')
   await ui.unmount()
 })
+
+test('a subagent reading other FRs does not change the work', async ($, on) => {
+  on('tool.call', () => ({ result: {} }))
+  await $.tool.call({ tool: 'Bash', command: 'git switch -c test/cloud-fr-807-dominant-trend' })
+  await $.tool.call({ tool: 'Bash', command: 'rg CLOUD-FR-713 src', agentId: 'a1' })
+
+  const ui = await $.ui.mount(STATUS)
+  expect((await ui.find({ type: 'Text', text: /FR/ }))?.text).toBe('CLOUD-FR-807')
+  await ui.unmount()
+})
