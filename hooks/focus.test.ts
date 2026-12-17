@@ -104,3 +104,21 @@ test('a subagent reading other FRs does not change the work', async ($, on) => {
   expect((await ui.find({ type: 'Text', text: /FR/ }))?.text).toBe('CLOUD-FR-807')
   await ui.unmount()
 })
+
+test("after five idle minutes Clawd stands still and waits for work", async ($, on) => {
+  // Six minutes on the clock, idle since the start.
+  on("state.get", async (_, e, next) => {
+    if (e.plugin === "work-focus" && e.key === "clock") return { value: { value: 6 * 60 * 1000, version: 1 } }
+    if (e.plugin === "work-focus" && e.key === "idleSince") return { value: { value: 0, version: 1 } }
+    return next(e)
+  })
+
+  const ui = await $.ui.mount(STATUS)
+  expect(await ui.find({ type: "Text", text: /waiting for work/ })).toBeDefined()
+  expect(await ui.find({ type: "Text", text: /bored/ })).toBeUndefined()
+  await ui.unmount()
+
+  const busy = await $.ui.mount({ ...STATUS, props: { ...STATUS.props, isWorking: true } })
+  expect(await busy.find({ type: "Text", text: /waiting for work/ })).toBeUndefined()
+  await busy.unmount()
+})

@@ -2,6 +2,6 @@ export type Focus = { fr: string | null; ticket: string | null; task?: string | 
 
 declare module 'claude-code' {
   interface PluginState {
-    'work-focus': { focus: Focus; agents: number; clock: number }
+    'work-focus': { focus: Focus; agents: number; clock: number; idleSince: number | null }
   }
 }

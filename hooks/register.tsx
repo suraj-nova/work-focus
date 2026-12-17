@@ -4,6 +4,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Focus } from '../types'
 import { BRAILLE_IDLE, BRAILLE_WORK } from './braille'
 import type { BrailleFrame } from './braille'
+import { BLINK_DOTS, BLINK_PNG, STILL_DOTS, STILL_PNG } from './blink'
 import { IDLE, WORK } from './frames'
 
 const focus = atom({ plugin: 'work-focus', key: 'focus' } as const, { fr: null, ticket: null, task: null })
@@ -15,6 +16,12 @@ const RUNNING = new Set(['pending', 'running'])
 // Milliseconds since the session started, in steps of one animation tick; each step redraws Clawd.
 const clock = atom({ plugin: 'work-focus', key: 'clock' } as const, 0)
 const TICK_MS = 67
+// The clock time the session last went idle; null while a turn or a background agent runs or a prompt waits.
+const idleSince = atom({ plugin: 'work-focus', key: 'idleSince' } as const, null as number | null)
+// After this long idle Clawd stops playing and stands still, blinking now and then while he waits for work.
+const RESTING_AFTER_MS = 5 * 60 * 1000
+const BLINK_EVERY_MS = 4000
+const BLINK_MS = 200
 // Clawd's picture box: two rows, as wide as the GIFs' crop keeps him in proportion.
 const CLAWD_COLUMNS = 6
 const CLAWD_ROWS = 2
@@ -151,6 +158,13 @@ export const register: Register = on => {
     return { text: 'work-focus cleared: it shows new work once a prompt or tool call names it.' }
   })
 
+  // Notes when the session goes idle, for how long Clawd has been waiting; it only watches.
+  on('session.state', async ($, e, next) => {
+    const now = await read($, clock)
+    await update($, idleSince, was => (e.status === 'idle' ? (was ?? now) : null))
+    return next(e)
+  }).catch(($, e, next) => next(e))
+
   // A failure here must never stop the prompt or the tool call.
   on('prompt.submit', async ($, e, next) => {
     await note($, e.text, e.text)
@@ -177,8 +191,14 @@ export const register: Register = on => {
     // The desktop app always draws the GIF's own frames, and so does a terminal known to draw pictures. Any other
     // terminal, VS Code and the mobile apps get Clawd in braille dots, which every surface draws.
     const picture = e.surface === 'desktop' || (e.surface === 'terminal' && terminalDrawsPictures)
-    const png = frameAt(typing ? WORK : IDLE, ms)?.png
-    const dots: BrailleFrame | undefined = frameAt(typing ? BRAILLE_WORK : BRAILLE_IDLE, ms)
+    // Idle for a while: Clawd stands still and blinks; otherwise he plays the laptop or the football film.
+    const since = await read($, idleSince)
+    const resting = !typing && since !== null && ms - since >= RESTING_AFTER_MS
+    const blinking = resting && (ms - since) % BLINK_EVERY_MS < BLINK_MS
+    const png = resting ? (blinking ? BLINK_PNG : STILL_PNG) : frameAt(typing ? WORK : IDLE, ms)?.png
+    const dots: BrailleFrame | undefined = resting
+      ? { rows: blinking ? BLINK_DOTS : STILL_DOTS, ms: BLINK_MS }
+      : frameAt(typing ? BRAILLE_WORK : BRAILLE_IDLE, ms)
     const clawd = picture && png !== undefined
       ? <Image key="clawd" source={{ png }} columns={CLAWD_COLUMNS} rows={CLAWD_ROWS} alt="Clawd" />
       : (
@@ -198,7 +218,7 @@ export const register: Register = on => {
             {clawd}
             <Box flexDirection="column">
               <Text bold>{text ?? 'no task yet'}</Text>
-              <Text dimColor>{typing ? state : 'bored…'}</Text>
+              <Text dimColor>{typing ? state : resting ? 'waiting for work…' : 'bored…'}</Text>
             </Box>
           </Box>
         </Box>
