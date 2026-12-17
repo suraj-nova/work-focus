@@ -5,6 +5,8 @@ beside it: at the laptop while Claude works, playing football while idle.
 
 - The desktop app, and terminals that draw pictures (Ghostty, kitty), show the real GIF frames.
 - Every other terminal, VS Code and the mobile apps show Clawd in braille dots, two rows tall.
+- Name a Marvel hero in a prompt (Iron Man, Captain America, Thor, Hulk) and he replaces Clawd: repulsor beam,
+  shield throw, lightning, wall smash. Name Clawd to bring him back.
 - `/focus-clear` clears the line until new work is named.
 
 ## Install

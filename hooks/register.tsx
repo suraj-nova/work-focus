@@ -1,16 +1,40 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Focus } from '../types'
+import type { Focus, Hero } from '../types'
 import { BRAILLE_IDLE, BRAILLE_WORK } from './braille'
 import type { BrailleFrame } from './braille'
 import { BLINK_DOTS, BLINK_PNG, STILL_DOTS, STILL_PNG } from './blink'
 import { IDLE, WORK } from './frames'
+import { HEROES } from './heroes'
 
 const focus = atom({ plugin: 'work-focus', key: 'focus' } as const, { fr: null, ticket: null, task: null })
 // How many of the session's subagents are running now; counted on a timer, so a background one shows too.
 const agents = atom({ plugin: 'work-focus', key: 'agents' } as const, 0)
 const AGENT_POLL_MS = 3000
+
+// The Marvel hero drawn in Clawd's place, once a prompt names one; naming Clawd brings him back.
+const hero = atom({ plugin: 'work-focus', key: 'hero' } as const, null as Hero | null)
+const HERO_NAMES: [RegExp, Hero | null][] = [
+  [/\b(iron[\s-]?man|tony stark)\b/i, 'ironman'],
+  [/\b(captain[\s-]?america|steve rogers)\b/i, 'cap'],
+  [/\bthor\b/i, 'thor'],
+  [/\b(hulk|bruce banner)\b/i, 'hulk'],
+  [/\bclawd\b/i, null],
+]
+
+// The hero (or Clawd, as null) named last in the prompt; undefined when it names none.
+function heroOf(prompt: string): Hero | null | undefined {
+  let found: { at: number, who: Hero | null } | undefined
+  for (const [pattern, who] of HERO_NAMES) {
+    for (const m of prompt.matchAll(new RegExp(pattern.source, 'gi'))) {
+      if (found === undefined || m.index >= found.at) {
+        found = { at: m.index, who }
+      }
+    }
+  }
+  return found?.who
+}
 const RUNNING = new Set(['pending', 'running'])
 
 // Milliseconds since the session started, in steps of one animation tick; each step redraws Clawd.
@@ -172,6 +196,10 @@ export const register: Register = on => {
   // A failure here must never stop the prompt or the tool call.
   on('prompt.submit', async ($, e, next) => {
     await note($, e.text, e.text)
+    const who = heroOf(e.text)
+    if (who !== undefined && who !== (await read($, hero))) {
+      await update($, hero, () => who, { lasts: 'transcript' })
+    }
     return next(e)
   }).catch(($, e, next) => next(e))
 
@@ -199,12 +227,19 @@ export const register: Register = on => {
     const since = await read($, idleSince)
     const resting = !typing && since !== null && ms - since >= RESTING_AFTER_MS
     const blinking = resting && (ms - since) % BLINK_EVERY_MS < BLINK_MS
-    const png = resting ? (blinking ? BLINK_PNG : STILL_PNG) : frameAt(typing ? WORK : IDLE, ms)?.png
-    const dots: BrailleFrame | undefined = resting
-      ? { rows: blinking ? BLINK_DOTS : STILL_DOTS, ms: BLINK_MS }
-      : frameAt(typing ? BRAILLE_WORK : BRAILLE_IDLE, ms)
+    // A named hero plays his move all the time in Clawd's place.
+    const who = await read($, hero)
+    const film = who === null ? undefined : HEROES[who]
+    const png = film !== undefined
+      ? frameAt(film.png, ms)?.png
+      : resting ? (blinking ? BLINK_PNG : STILL_PNG) : frameAt(typing ? WORK : IDLE, ms)?.png
+    const dots: BrailleFrame | undefined = film !== undefined
+      ? frameAt(film.dots, ms)
+      : resting
+        ? { rows: blinking ? BLINK_DOTS : STILL_DOTS, ms: BLINK_MS }
+        : frameAt(typing ? BRAILLE_WORK : BRAILLE_IDLE, ms)
     const clawd = picture && png !== undefined
-      ? <Image key="clawd" source={{ png }} columns={CLAWD_COLUMNS} rows={CLAWD_ROWS} alt="Clawd" />
+      ? <Image key="clawd" source={{ png }} columns={CLAWD_COLUMNS} rows={CLAWD_ROWS} alt={who ?? 'Clawd'} />
       : (
         <Box flexDirection="column">
           {(dots?.rows ?? []).map((runs, y) => (

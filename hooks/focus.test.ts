@@ -122,3 +122,23 @@ test("after five idle minutes Clawd stands still and waits for work", async ($, 
   expect(await busy.find({ type: "Text", text: /waiting for work/ })).toBeUndefined()
   await busy.unmount()
 })
+
+test('a prompt naming a Marvel hero draws him in place of Clawd; naming Clawd brings him back', async ($, on) => {
+  on('prompt.submit', (_, e) => ({ text: e.text }))
+  const desktop = { ...STATUS, surface: 'desktop' } as const
+  const before = await $.ui.mount(desktop)
+  const clawd = ((await before.find({ type: 'Image', key: 'clawd' }))?.props.source as { png: string }).png
+  await before.unmount()
+
+  for (const [prompt, alt] of [['show thor please', 'thor'], ['now Iron Man and the Hulk', 'hulk'], ['captain america', 'cap']]) {
+    await $.prompt.submit({ text: prompt } as never)
+    const ui = await $.ui.mount(desktop)
+    expect((await ui.find({ type: 'Image', key: 'clawd' }))?.props.alt).toBe(alt)
+    await ui.unmount()
+  }
+
+  await $.prompt.submit({ text: 'back to clawd' } as never)
+  const after = await $.ui.mount(desktop)
+  expect(((await after.find({ type: 'Image', key: 'clawd' }))?.props.source as { png: string }).png).toBe(clawd)
+  await after.unmount()
+})
