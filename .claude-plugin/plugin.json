@@ -1,0 +1,6 @@
+{
+  "name": "work-focus",
+  "version": "0.1.0",
+  "description": "Shows in the status line the FR and Jira ticket this session is working on",
+  "types": "./types/index.d.ts"
+}

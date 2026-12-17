@@ -1,0 +1,5 @@
+{
+  "name": "work-focus",
+  "owner": { "name": "suraj-nova" },
+  "plugins": [{ "name": "work-focus", "source": "./" }]
+}
